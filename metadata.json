@@ -1,0 +1,8 @@
+{
+  "name": "One Meridian Tower — 100-Story Architectural 3D Studio",
+  "description": "Interactive Three.js architectural visualization of a 100-story mixed-use glass and concrete podium skyscraper with setbacks, helipad, urban context, and golden-hour PBR lighting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
