@@ -3,6 +3,9 @@ import * as THREE from 'three';
 export interface ProceduralTexturePack {
   glassRoughnessMap: THREE.CanvasTexture;
   glassNormalTintMap: THREE.CanvasTexture;
+  glassNormalMap: THREE.CanvasTexture;
+  brushedMetalRoughnessMap: THREE.CanvasTexture;
+  brushedMetalNormalMap: THREE.CanvasTexture;
   concreteAlbedoMap: THREE.CanvasTexture;
   concreteRoughnessMap: THREE.CanvasTexture;
   asphaltAlbedoMap: THREE.CanvasTexture;
@@ -11,8 +14,12 @@ export interface ProceduralTexturePack {
   contextFacadeAlbedoMap: THREE.CanvasTexture;
   contextFacadeRoughnessMap: THREE.CanvasTexture;
   helipadDeckMap: THREE.CanvasTexture;
+  helipadNormalMap: THREE.CanvasTexture;
   contactShadowMap: THREE.CanvasTexture;
   coquinaAlbedoMap: THREE.CanvasTexture;
+  coquinaHeightMap: THREE.CanvasTexture;
+  coquinaNormalMap: THREE.CanvasTexture;
+  coquinaRoughnessMap: THREE.CanvasTexture;
   muralPaintingMap: THREE.CanvasTexture;
   dispose: () => void;
 }
@@ -42,32 +49,128 @@ function configureTexture(
   return tex;
 }
 
+/**
+ * Generates a tileable tangent-space normal map from a grayscale height canvas using a Sobel filter.
+ */
+function createNormalCanvasFromHeight(
+  heightCanvas: HTMLCanvasElement,
+  strength: number
+): HTMLCanvasElement {
+  const w = heightCanvas.width;
+  const h = heightCanvas.height;
+  const srcCtx = heightCanvas.getContext('2d')!;
+  const src = srcCtx.getImageData(0, 0, w, h).data;
+
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = w;
+  outCanvas.height = h;
+  const outCtx = outCanvas.getContext('2d')!;
+  const outImg = outCtx.createImageData(w, h);
+  const dst = outImg.data;
+
+  const sample = (x: number, y: number): number => {
+    const wx = ((x % w) + w) % w;
+    const wy = ((y % h) + h) % h;
+    return src[(wy * w + wx) * 4] / 255.0;
+  };
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const tl = sample(x - 1, y - 1);
+      const t = sample(x, y - 1);
+      const tr = sample(x + 1, y - 1);
+      const l = sample(x - 1, y);
+      const r = sample(x + 1, y);
+      const bl = sample(x - 1, y + 1);
+      const b = sample(x, y + 1);
+      const br = sample(x + 1, y + 1);
+
+      const dx = (tr + 2 * r + br - (tl + 2 * l + bl)) * strength;
+      const dy = (bl + 2 * b + br - (tl + 2 * t + tr)) * strength;
+      const dz = 1.0;
+      const invLen = 1.0 / Math.hypot(dx, dy, dz);
+
+      const idx = (y * w + x) * 4;
+      dst[idx] = Math.round((-dx * invLen * 0.5 + 0.5) * 255);
+      dst[idx + 1] = Math.round((-dy * invLen * 0.5 + 0.5) * 255);
+      dst[idx + 2] = Math.round((dz * invLen * 0.5 + 0.5) * 255);
+      dst[idx + 3] = 255;
+    }
+  }
+
+  outCtx.putImageData(outImg, 0, 0);
+  return outCanvas;
+}
+
 export function createProceduralTextures(maxAnisotropy: number): ProceduralTexturePack {
   const rand = seededRandom(2026);
   const allTextures: THREE.Texture[] = [];
 
-  // 1. Curtain-Wall Glass 2% Reflectivity / Roughness Variation Grid
-  const glassRoughCanvas = document.createElement('canvas');
-  glassRoughCanvas.width = 512;
-  glassRoughCanvas.height = 512;
-  const gCtx = glassRoughCanvas.getContext('2d')!;
-  const cols = 16;
-  const rows = 16;
-  const cw = glassRoughCanvas.width / cols;
-  const ch = glassRoughCanvas.height / rows;
+  // ---------------------------------------------------------------------------
+  // 1. ARCHITECTURAL UNITIZED CURTAIN-WALL GLASS (1024x1024)
+  //    Subtle panel-to-panel tint, 2% reflectivity variation & thermal-bow normal map
+  // ---------------------------------------------------------------------------
+  const glassSize = 1024;
+  const gCols = 16;
+  const gRows = 16;
+  const cw = glassSize / gCols;
+  const ch = glassSize / gRows;
 
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      // Subtle 2% reflectivity/roughness variation between unitized glazing panels
-      const v = Math.floor(14 + rand() * 14);
-      gCtx.fillStyle = `rgb(${v},${v},${v})`;
+  const glassRoughCanvas = document.createElement('canvas');
+  glassRoughCanvas.width = glassSize;
+  glassRoughCanvas.height = glassSize;
+  const gCtx = glassRoughCanvas.getContext('2d')!;
+
+  const glassTintCanvas = document.createElement('canvas');
+  glassTintCanvas.width = glassSize;
+  glassTintCanvas.height = glassSize;
+  const gtCtx = glassTintCanvas.getContext('2d')!;
+
+  const glassBowCanvas = document.createElement('canvas');
+  glassBowCanvas.width = glassSize;
+  glassBowCanvas.height = glassSize;
+  const gbCtx = glassBowCanvas.getContext('2d')!;
+
+  for (let y = 0; y < gRows; y++) {
+    for (let x = 0; x < gCols; x++) {
+      // 2% reflectivity/roughness micro-variation between unitized panels
+      const roughVal = Math.floor(8 + rand() * 14);
+      gCtx.fillStyle = `rgb(${roughVal},${roughVal},${roughVal})`;
       gCtx.fillRect(x * cw, y * ch, cw, ch);
-      // Slight edge gasket line
-      gCtx.strokeStyle = 'rgb(65,65,65)';
-      gCtx.lineWidth = 1;
-      gCtx.strokeRect(x * cw + 0.5, y * ch + 0.5, cw - 1, ch - 1);
+      // Structural silicone joint seam
+      gCtx.strokeStyle = 'rgb(145,145,145)';
+      gCtx.lineWidth = 2;
+      gCtx.strokeRect(x * cw + 1, y * ch + 1, cw - 2, ch - 2);
+
+      // High-key subtle blue-green panel-to-panel tint variation (preserves transmission clarity)
+      const tintShift = (rand() - 0.5) * 14;
+      const blueShift = (rand() - 0.5) * 10;
+      const r = Math.min(255, Math.max(198, Math.round(218 + tintShift * 0.7)));
+      const g = Math.min(255, Math.max(220, Math.round(238 + tintShift * 0.5)));
+      const b = Math.min(255, Math.max(230, Math.round(248 + blueShift * 0.6)));
+      gtCtx.fillStyle = `rgb(${r},${g},${b})`;
+      gtCtx.fillRect(x * cw, y * ch, cw, ch);
+      gtCtx.strokeStyle = 'rgb(155,168,176)';
+      gtCtx.lineWidth = 1.5;
+      gtCtx.strokeRect(x * cw + 0.75, y * ch + 0.75, cw - 1.5, ch - 1.5);
+
+      // Subtle thermal-bow pillowing height per glass pane (realistic curved reflection warp)
+      const cx = (x + 0.5) * cw + (rand() - 0.5) * 6;
+      const cy = (y + 0.5) * ch + (rand() - 0.5) * 6;
+      const convex = rand() > 0.45 ? 1 : -1;
+      const peak = Math.round(128 + convex * (26 + rand() * 34));
+      const edge = Math.round(128 - convex * 16);
+      const bowGrad = gbCtx.createRadialGradient(cx, cy, 2, cx, cy, cw * 0.72);
+      bowGrad.addColorStop(0, `rgb(${peak},${peak},${peak})`);
+      bowGrad.addColorStop(1, `rgb(${edge},${edge},${edge})`);
+      gbCtx.fillStyle = bowGrad;
+      gbCtx.fillRect(x * cw, y * ch, cw, ch);
+      gbCtx.strokeStyle = 'rgb(128,128,128)';
+      gbCtx.lineWidth = 2;
+      gbCtx.strokeRect(x * cw + 1, y * ch + 1, cw - 2, ch - 2);
     }
   }
+
   const glassRoughnessMap = configureTexture(
     new THREE.CanvasTexture(glassRoughCanvas),
     false,
@@ -75,23 +178,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     4,
     12
   );
-  allTextures.push(glassRoughnessMap);
-
-  // Subtle blue-green architectural glass albedo variation
-  const glassTintCanvas = document.createElement('canvas');
-  glassTintCanvas.width = 512;
-  glassTintCanvas.height = 512;
-  const gtCtx = glassTintCanvas.getContext('2d')!;
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      const shift = Math.floor((rand() - 0.5) * 10);
-      const r = 16 + shift;
-      const g = 52 + shift;
-      const b = 58 + shift;
-      gtCtx.fillStyle = `rgb(${r},${g},${b})`;
-      gtCtx.fillRect(x * cw, y * ch, cw, ch);
-    }
-  }
   const glassNormalTintMap = configureTexture(
     new THREE.CanvasTexture(glassTintCanvas),
     true,
@@ -99,9 +185,220 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     4,
     12
   );
-  allTextures.push(glassNormalTintMap);
+  const glassNormalCanvas = createNormalCanvasFromHeight(glassBowCanvas, 1.35);
+  const glassNormalMap = configureTexture(
+    new THREE.CanvasTexture(glassNormalCanvas),
+    false,
+    maxAnisotropy,
+    4,
+    12
+  );
+  allTextures.push(glassRoughnessMap, glassNormalTintMap, glassNormalMap);
 
-  // 2. Podium Architectural Concrete (Noise + Formwork seams)
+  // ---------------------------------------------------------------------------
+  // 2. SATIN ANODIZED ALUMINUM & CHAMPAGNE BRONZE/TITANIUM BRUSHED MAPS (512x512)
+  // ---------------------------------------------------------------------------
+  const metalSize = 512;
+  const metalHeightCanvas = document.createElement('canvas');
+  metalHeightCanvas.width = metalSize;
+  metalHeightCanvas.height = metalSize;
+  const mhCtx = metalHeightCanvas.getContext('2d')!;
+  mhCtx.fillStyle = 'rgb(128,128,128)';
+  mhCtx.fillRect(0, 0, metalSize, metalSize);
+
+  const metalRoughCanvas = document.createElement('canvas');
+  metalRoughCanvas.width = metalSize;
+  metalRoughCanvas.height = metalSize;
+  const mrCtx = metalRoughCanvas.getContext('2d')!;
+  mrCtx.fillStyle = 'rgb(218,218,218)';
+  mrCtx.fillRect(0, 0, metalSize, metalSize);
+
+  // Fine longitudinal brushed striations along V-axis (rib/mullion sweep axis)
+  for (let i = 0; i < 1600; i++) {
+    const x = rand() * metalSize;
+    const w = 0.8 + rand() * 1.8;
+    const hVal = Math.floor(104 + rand() * 48);
+    mhCtx.fillStyle = `rgba(${hVal},${hVal},${hVal},0.35)`;
+    mhCtx.fillRect(x, 0, w, metalSize);
+
+    const rVal = Math.floor(190 + rand() * 58);
+    mrCtx.fillStyle = `rgba(${rVal},${rVal},${rVal},0.32)`;
+    mrCtx.fillRect(x, 0, w, metalSize);
+  }
+  // Subtle panel fabrication seam joints across length
+  for (let y = 0; y < metalSize; y += 128) {
+    mhCtx.fillStyle = 'rgba(70,70,70,0.45)';
+    mhCtx.fillRect(0, y, metalSize, 2);
+  }
+
+  const brushedMetalRoughnessMap = configureTexture(
+    new THREE.CanvasTexture(metalRoughCanvas),
+    false,
+    maxAnisotropy,
+    2,
+    8
+  );
+  const brushedMetalNormalCanvas = createNormalCanvasFromHeight(metalHeightCanvas, 1.45);
+  const brushedMetalNormalMap = configureTexture(
+    new THREE.CanvasTexture(brushedMetalNormalCanvas),
+    false,
+    maxAnisotropy,
+    2,
+    8
+  );
+  allTextures.push(brushedMetalRoughnessMap, brushedMetalNormalMap);
+
+  // ---------------------------------------------------------------------------
+  // 3. POROUS COQUINA SHELL-LIMESTONE (1024x1024 Albedo + Height/Displacement + Normal + Roughness)
+  // ---------------------------------------------------------------------------
+  const coqSize = 1024;
+  const coqAlbedoCanvas = document.createElement('canvas');
+  coqAlbedoCanvas.width = coqSize;
+  coqAlbedoCanvas.height = coqSize;
+  const qaCtx = coqAlbedoCanvas.getContext('2d')!;
+
+  const coqHeightCanvas = document.createElement('canvas');
+  coqHeightCanvas.width = coqSize;
+  coqHeightCanvas.height = coqSize;
+  const qhCtx = coqHeightCanvas.getContext('2d')!;
+
+  const coqRoughCanvas = document.createElement('canvas');
+  coqRoughCanvas.width = coqSize;
+  coqRoughCanvas.height = coqSize;
+  const qrCtx = coqRoughCanvas.getContext('2d')!;
+
+  qaCtx.fillStyle = '#ddd0bc';
+  qaCtx.fillRect(0, 0, coqSize, coqSize);
+  qhCtx.fillStyle = 'rgb(168,168,168)';
+  qhCtx.fillRect(0, 0, coqSize, coqSize);
+  qrCtx.fillStyle = 'rgb(208,208,208)';
+  qrCtx.fillRect(0, 0, coqSize, coqSize);
+
+  // Sedimentary horizontal mineral bedding veins
+  for (let y = 0; y < coqSize; y += 3) {
+    const wave = Math.sin(y * 0.032) * 8 + Math.cos(y * 0.09) * 4;
+    const tone = Math.round(212 + wave + (rand() - 0.5) * 10);
+    qaCtx.fillStyle = `rgba(${tone},${tone - 13},${tone - 30},0.35)`;
+    qaCtx.fillRect(0, y, coqSize, 3);
+
+    const hBand = Math.round(166 + wave * 1.4);
+    qhCtx.fillStyle = `rgba(${hBand},${hBand},${hBand},0.3)`;
+    qhCtx.fillRect(0, y, coqSize, 3);
+  }
+
+  // Ashlar architectural limestone course joints (subtle carved reveals)
+  const courseH = 128;
+  for (let row = 0; row < coqSize / courseH; row++) {
+    const y = row * courseH;
+    qaCtx.fillStyle = 'rgba(116, 102, 84, 0.5)';
+    qaCtx.fillRect(0, y, coqSize, 3);
+    qhCtx.fillStyle = 'rgb(76,76,76)';
+    qhCtx.fillRect(0, y, coqSize, 4);
+    qrCtx.fillStyle = 'rgb(245,245,245)';
+    qrCtx.fillRect(0, y, coqSize, 4);
+
+    const offset = (row % 2) * 128;
+    for (let x = offset; x < coqSize; x += 256) {
+      qaCtx.fillRect(x, y, 3, courseH);
+      qhCtx.fillRect(x, y, 4, courseH);
+      qrCtx.fillRect(x, y, 4, courseH);
+    }
+  }
+
+  // Embedded fossilized shell fragments (raised light calcite flecks)
+  for (let i = 0; i < 6500; i++) {
+    const cx = rand() * coqSize;
+    const cy = rand() * coqSize;
+    const rx = 2.0 + rand() * 7.5;
+    const ry = 1.0 + rand() * 3.0;
+    const rot = (rand() - 0.5) * 0.7;
+    const lum = Math.floor(205 + rand() * 42);
+
+    qaCtx.fillStyle = `rgba(${lum},${lum - 11},${lum - 26},0.55)`;
+    qaCtx.beginPath();
+    qaCtx.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2);
+    qaCtx.fill();
+
+    const hVal = Math.floor(196 + rand() * 52);
+    qhCtx.fillStyle = `rgba(${hVal},${hVal},${hVal},0.55)`;
+    qhCtx.beginPath();
+    qhCtx.ellipse(cx, cy, rx * 0.9, ry * 0.9, rot, 0, Math.PI * 2);
+    qhCtx.fill();
+
+    // Fossilized calcite rims are slightly smoother
+    qrCtx.fillStyle = 'rgba(155,155,155,0.45)';
+    qrCtx.beginPath();
+    qrCtx.ellipse(cx, cy, rx * 0.8, ry * 0.8, rot, 0, Math.PI * 2);
+    qrCtx.fill();
+  }
+
+  // Deep porous coquina cavities (dark recessed pits driving bump & vertex displacement)
+  for (let i = 0; i < 4200; i++) {
+    const cx = rand() * coqSize;
+    const cy = rand() * coqSize;
+    const rx = 1.6 + rand() * 6.8;
+    const ry = 1.1 + rand() * 3.6;
+    const rot = (rand() - 0.5) * 0.9;
+    const depth = rand();
+
+    // Recessed darkened cavity interior
+    const dark = Math.floor(82 + depth * 56);
+    qaCtx.fillStyle = `rgba(${dark},${dark - 12},${dark - 24},0.72)`;
+    qaCtx.beginPath();
+    qaCtx.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2);
+    qaCtx.fill();
+
+    // Deep height trough for displacement & crisp normal cavity edge
+    const hPit = Math.floor(18 + depth * 64);
+    const pitGrad = qhCtx.createRadialGradient(cx, cy, 0.2, cx, cy, rx);
+    pitGrad.addColorStop(0, `rgba(${hPit},${hPit},${hPit},0.95)`);
+    pitGrad.addColorStop(1, 'rgba(140,140,140,0.0)');
+    qhCtx.fillStyle = pitGrad;
+    qhCtx.beginPath();
+    qhCtx.ellipse(cx, cy, rx * 1.15, ry * 1.15, rot, 0, Math.PI * 2);
+    qhCtx.fill();
+
+    // Cavities are fully rough/matte
+    qrCtx.fillStyle = 'rgba(250,250,250,0.85)';
+    qrCtx.beginPath();
+    qrCtx.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2);
+    qrCtx.fill();
+  }
+
+  const coquinaAlbedoMap = configureTexture(
+    new THREE.CanvasTexture(coqAlbedoCanvas),
+    true,
+    maxAnisotropy,
+    6,
+    2
+  );
+  const coquinaHeightMap = configureTexture(
+    new THREE.CanvasTexture(coqHeightCanvas),
+    false,
+    maxAnisotropy,
+    6,
+    2
+  );
+  const coquinaNormalCanvas = createNormalCanvasFromHeight(coqHeightCanvas, 3.2);
+  const coquinaNormalMap = configureTexture(
+    new THREE.CanvasTexture(coquinaNormalCanvas),
+    false,
+    maxAnisotropy,
+    6,
+    2
+  );
+  const coquinaRoughnessMap = configureTexture(
+    new THREE.CanvasTexture(coqRoughCanvas),
+    false,
+    maxAnisotropy,
+    6,
+    2
+  );
+  allTextures.push(coquinaAlbedoMap, coquinaHeightMap, coquinaNormalMap, coquinaRoughnessMap);
+
+  // ---------------------------------------------------------------------------
+  // 4. PODIUM ARCHITECTURAL CONCRETE
+  // ---------------------------------------------------------------------------
   const concCanvas = document.createElement('canvas');
   concCanvas.width = 512;
   concCanvas.height = 512;
@@ -117,7 +414,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     cCtx.fillStyle = `rgba(${lum},${lum - 2},${lum - 5},0.22)`;
     cCtx.fillRect(px, py, sz, sz);
   }
-  // Architectural precast reveal lines
   cCtx.strokeStyle = 'rgba(72, 70, 67, 0.45)';
   cCtx.lineWidth = 2;
   for (let y = 0; y <= 512; y += 64) {
@@ -139,7 +435,7 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   concRoughCanvas.width = 512;
   concRoughCanvas.height = 512;
   const crCtx = concRoughCanvas.getContext('2d')!;
-  crCtx.fillStyle = 'rgb(178,178,178)'; // ~0.70 roughness
+  crCtx.fillStyle = 'rgb(178,178,178)';
   crCtx.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 4500; i++) {
     const px = rand() * 512;
@@ -157,7 +453,9 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   );
   allTextures.push(concreteRoughnessMap);
 
-  // 3. Ground Asphalt Albedo & Roughness Map
+  // ---------------------------------------------------------------------------
+  // 5. GROUND ASPHALT ALBEDO & ROUGHNESS MAP
+  // ---------------------------------------------------------------------------
   const aspCanvas = document.createElement('canvas');
   aspCanvas.width = 512;
   aspCanvas.height = 512;
@@ -203,7 +501,9 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   );
   allTextures.push(asphaltRoughnessMap);
 
-  // 4. Granite Plaza Pavers
+  // ---------------------------------------------------------------------------
+  // 6. GRANITE PLAZA PAVERS
+  // ---------------------------------------------------------------------------
   const paverCanvas = document.createElement('canvas');
   paverCanvas.width = 512;
   paverCanvas.height = 512;
@@ -230,7 +530,9 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   );
   allTextures.push(plazaPaverMap);
 
-  // 5. Context Mid-Rise Architectural Facade (Windows + Spandrels)
+  // ---------------------------------------------------------------------------
+  // 7. CONTEXT MID-RISE ARCHITECTURAL FACADE
+  // ---------------------------------------------------------------------------
   const ctxCanvas = document.createElement('canvas');
   ctxCanvas.width = 512;
   ctxCanvas.height = 512;
@@ -267,9 +569,9 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   ctxRoughCanvas.width = 512;
   ctxRoughCanvas.height = 512;
   const cfrCtx = ctxRoughCanvas.getContext('2d')!;
-  cfrCtx.fillStyle = 'rgb(190,190,190)'; // matte concrete spandrels
+  cfrCtx.fillStyle = 'rgb(190,190,190)';
   cfrCtx.fillRect(0, 0, 512, 512);
-  cfrCtx.fillStyle = 'rgb(42,42,42)'; // glossy glass panes
+  cfrCtx.fillStyle = 'rgb(42,42,42)';
   for (let r = 0; r < fRows; r++) {
     for (let c = 0; c < fCols; c++) {
       cfrCtx.fillRect(c * fw + 4, r * fh + 6, fw - 8, fh - 11);
@@ -284,40 +586,92 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   );
   allTextures.push(contextFacadeRoughnessMap);
 
-  // 6. Helipad Deck Texture ("H" + Safety Circle + Markings)
+  // ---------------------------------------------------------------------------
+  // 8. HIGH-RES FAA/ICAO HELIPAD DECK MARKINGS (2048x2048) + ANTI-SKID NORMAL
+  // ---------------------------------------------------------------------------
+  const hSize = 2048;
   const heliCanvas = document.createElement('canvas');
-  heliCanvas.width = 1024;
-  heliCanvas.height = 1024;
+  heliCanvas.width = hSize;
+  heliCanvas.height = hSize;
   const hCtx = heliCanvas.getContext('2d')!;
-  hCtx.fillStyle = '#36393e';
-  hCtx.fillRect(0, 0, 1024, 1024);
+  hCtx.fillStyle = '#2d3238';
+  hCtx.fillRect(0, 0, hSize, hSize);
 
-  // Subtle surface grit
-  for (let i = 0; i < 8000; i++) {
-    const lum = Math.floor(46 + rand() * 22);
-    hCtx.fillStyle = `rgb(${lum},${lum + 1},${lum + 3})`;
-    hCtx.fillRect(rand() * 1024, rand() * 1024, 3, 3);
+  const heliHeightCanvas = document.createElement('canvas');
+  heliHeightCanvas.width = 512;
+  heliHeightCanvas.height = 512;
+  const hhCtx = heliHeightCanvas.getContext('2d')!;
+  hhCtx.fillStyle = 'rgb(128,128,128)';
+  hhCtx.fillRect(0, 0, 512, 512);
+
+  // Anti-skid aluminum deck seam radial segments & aggregate grit
+  for (let i = 0; i < 18000; i++) {
+    const lum = Math.floor(38 + rand() * 24);
+    hCtx.fillStyle = `rgb(${lum},${lum + 2},${lum + 5})`;
+    hCtx.fillRect(rand() * hSize, rand() * hSize, 4, 4);
+  }
+  for (let i = 0; i < 12000; i++) {
+    const g = Math.floor(96 + rand() * 64);
+    hhCtx.fillStyle = `rgb(${g},${g},${g})`;
+    hhCtx.fillRect(rand() * 512, rand() * 512, 2, 2);
   }
 
-  // Outer perimeter yellow caution ring
-  hCtx.strokeStyle = '#eab308';
-  hCtx.lineWidth = 22;
+  // Subtle aluminum extrusion panel lines across deck
+  hCtx.strokeStyle = 'rgba(20, 23, 28, 0.45)';
+  hCtx.lineWidth = 3;
+  for (let y = 0; y < hSize; y += 64) {
+    hCtx.beginPath();
+    hCtx.moveTo(0, y);
+    hCtx.lineTo(hSize, y);
+    hCtx.stroke();
+  }
+
+  // Outer perimeter safety perimeter ring (aviation yellow)
+  hCtx.strokeStyle = '#facc15';
+  hCtx.lineWidth = 36;
   hCtx.beginPath();
-  hCtx.arc(512, 512, 430, 0, Math.PI * 2);
+  hCtx.arc(1024, 1024, 920, 0, Math.PI * 2);
   hCtx.stroke();
 
-  // Inner white touchdown circle
-  hCtx.strokeStyle = '#e2e8f0';
+  // Dashed approach boundary ticks
+  hCtx.save();
+  hCtx.setLineDash([42, 34]);
+  hCtx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
   hCtx.lineWidth = 14;
   hCtx.beginPath();
-  hCtx.arc(512, 512, 275, 0, Math.PI * 2);
+  hCtx.arc(1024, 1024, 790, 0, Math.PI * 2);
+  hCtx.stroke();
+  hCtx.restore();
+
+  // Inner yellow TDPM (Touchdown/Positioning Marking) circle
+  hCtx.strokeStyle = '#eab308';
+  hCtx.lineWidth = 44;
+  hCtx.beginPath();
+  hCtx.arc(1024, 1024, 580, 0, Math.PI * 2);
   hCtx.stroke();
 
-  // Bold white "H" in center
+  // Bold ICAO White "H" centered inside aiming circle
   hCtx.fillStyle = '#f8fafc';
-  hCtx.fillRect(390, 340, 48, 344);
-  hCtx.fillRect(586, 340, 48, 344);
-  hCtx.fillRect(390, 488, 244, 48);
+  hCtx.fillRect(790, 680, 96, 688);
+  hCtx.fillRect(1162, 680, 96, 688);
+  hCtx.fillRect(790, 976, 468, 96);
+
+  // Max weight ("15t") and D-value ("13m") aviation markings
+  hCtx.fillStyle = '#f1f5f9';
+  hCtx.font = '700 84px "JetBrains Mono", monospace';
+  hCtx.textAlign = 'center';
+  hCtx.textBaseline = 'middle';
+  hCtx.fillText('15t', 1024, 340);
+  hCtx.fillText('13m', 1024, 1710);
+
+  // North approach directional chevron
+  hCtx.fillStyle = '#facc15';
+  hCtx.beginPath();
+  hCtx.moveTo(1024, 140);
+  hCtx.lineTo(1078, 224);
+  hCtx.lineTo(970, 224);
+  hCtx.closePath();
+  hCtx.fill();
 
   const helipadDeckMap = configureTexture(
     new THREE.CanvasTexture(heliCanvas),
@@ -328,9 +682,20 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   );
   helipadDeckMap.wrapS = THREE.ClampToEdgeWrapping;
   helipadDeckMap.wrapT = THREE.ClampToEdgeWrapping;
-  allTextures.push(helipadDeckMap);
 
-  // 7. Soft Radial Contact Shadow Texture
+  const helipadNormalCanvas = createNormalCanvasFromHeight(heliHeightCanvas, 1.8);
+  const helipadNormalMap = configureTexture(
+    new THREE.CanvasTexture(helipadNormalCanvas),
+    false,
+    maxAnisotropy,
+    4,
+    4
+  );
+  allTextures.push(helipadDeckMap, helipadNormalMap);
+
+  // ---------------------------------------------------------------------------
+  // 9. SOFT RADIAL CONTACT SHADOW TEXTURE
+  // ---------------------------------------------------------------------------
   const shadowCanvas = document.createElement('canvas');
   shadowCanvas.width = 256;
   shadowCanvas.height = 256;
@@ -346,34 +711,9 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   contactShadowMap.needsUpdate = true;
   allTextures.push(contactShadowMap);
 
-  // 8. Coquina Shell-Limestone Texture (mastaba plinth & amphitheater stone)
-  const coqCanvas = document.createElement('canvas');
-  coqCanvas.width = 512;
-  coqCanvas.height = 512;
-  const qCtx = coqCanvas.getContext('2d')!;
-  qCtx.fillStyle = '#d4c6af';
-  qCtx.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 4800; i++) {
-    const cx = rand() * 512;
-    const cy = rand() * 512;
-    const rx = 1.5 + rand() * 4.5;
-    const ry = 0.8 + rand() * 2.2;
-    const lum = Math.floor(175 + rand() * 55);
-    qCtx.fillStyle = `rgba(${lum},${lum - 14},${lum - 34},0.48)`;
-    qCtx.beginPath();
-    qCtx.ellipse(cx, cy, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
-    qCtx.fill();
-  }
-  const coquinaAlbedoMap = configureTexture(
-    new THREE.CanvasTexture(coqCanvas),
-    true,
-    maxAnisotropy,
-    6,
-    2
-  );
-  allTextures.push(coquinaAlbedoMap);
-
-  // 9. Zaha Hadid Suprematist / Parametric Architectural Lobby Mural Painting
+  // ---------------------------------------------------------------------------
+  // 10. ZAHA HADID SUPREMATIST ARCHITECTURAL LOBBY MURAL PAINTING
+  // ---------------------------------------------------------------------------
   const artCanvas = document.createElement('canvas');
   artCanvas.width = 512;
   artCanvas.height = 256;
@@ -385,7 +725,6 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   mCtx.fillStyle = bgGrad;
   mCtx.fillRect(0, 0, 512, 256);
 
-  // Sweeping parametric painted arcs & golden ochre shards
   mCtx.strokeStyle = 'rgba(245, 224, 185, 0.85)';
   mCtx.lineWidth = 4;
   for (let k = 0; k < 6; k++) {
@@ -417,6 +756,9 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
   return {
     glassRoughnessMap,
     glassNormalTintMap,
+    glassNormalMap,
+    brushedMetalRoughnessMap,
+    brushedMetalNormalMap,
     concreteAlbedoMap,
     concreteRoughnessMap,
     asphaltAlbedoMap,
@@ -425,8 +767,12 @@ export function createProceduralTextures(maxAnisotropy: number): ProceduralTextu
     contextFacadeAlbedoMap,
     contextFacadeRoughnessMap,
     helipadDeckMap,
+    helipadNormalMap,
     contactShadowMap,
     coquinaAlbedoMap,
+    coquinaHeightMap,
+    coquinaNormalMap,
+    coquinaRoughnessMap,
     muralPaintingMap,
     dispose: () => {
       allTextures.forEach((t) => t.dispose());

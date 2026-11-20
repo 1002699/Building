@@ -4,7 +4,7 @@ import { ProceduralTexturePack } from './proceduralTextures';
 export interface MaterialLibrary {
   glass: THREE.MeshPhysicalMaterial;
   lobbyGlass: THREE.MeshPhysicalMaterial;
-  aluminum: THREE.MeshStandardMaterial;
+  aluminum: THREE.MeshPhysicalMaterial;
   exoskeleton: THREE.MeshPhysicalMaterial;
   champagneTrim: THREE.MeshPhysicalMaterial;
   coquina: THREE.MeshStandardMaterial;
@@ -41,103 +41,132 @@ export function createMaterialLibrary(
   isSoftwareGl: boolean
 ): MaterialLibrary {
   const allMaterials: THREE.Material[] = [];
-  const envIntensity = isSoftwareGl ? 0.9 : 2.0;
+  const envIntensity = isSoftwareGl ? 0.95 : 2.1;
 
   const track = <T extends THREE.Material>(mat: T): T => {
     allMaterials.push(mat);
     return mat;
   };
 
-  // A. Curtain Wall Glass: Real physical transmission (IOR 1.52) refracting interior slabs/cores/sky
-  // On software WebGL (SwiftShader), skip the extra transmission FBO pass with an opacity fallback.
+  // A. Physically Based Architectural Curtain-Wall Glass
+  //    IOR 1.52, real transmission, subtle panel-to-panel tint/reflectivity variation & thermal-bow normals
   const glass = track(
     new THREE.MeshPhysicalMaterial({
-      color: 0x8ab4d4,
+      color: 0x9ac4de,
+      map: textures.glassNormalTintMap,
       metalness: 0.0,
-      roughness: 0.05,
+      roughness: 0.06,
       roughnessMap: textures.glassRoughnessMap,
+      normalMap: textures.glassNormalMap,
+      normalScale: new THREE.Vector2(0.14, 0.14),
       transmission: isSoftwareGl ? 0 : 1.0,
       transparent: isSoftwareGl,
-      opacity: isSoftwareGl ? 0.35 : 1.0,
+      opacity: isSoftwareGl ? 0.36 : 1.0,
       depthWrite: !isSoftwareGl,
-      thickness: 2.0,
+      thickness: 2.2,
       ior: 1.52,
-      envMapIntensity: envIntensity * 1.5,
-      attenuationColor: new THREE.Color(0x8ec8e8),
-      attenuationDistance: 12.0,
-      clearcoat: 0.3,
-      clearcoatRoughness: 0.1,
+      reflectivity: 0.94,
+      envMapIntensity: envIntensity * 1.55,
+      attenuationColor: new THREE.Color(0x88c4e4),
+      attenuationDistance: 14.0,
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.08,
       side: THREE.DoubleSide,
     })
   );
 
-  // Double-height Lobby Glass (higher clarity & warmer cyan-blue refraction for 3000K interior glow)
+  // Double-Height Lobby & Terrace Balustrade Architectural Laminated Glass
   const lobbyGlass = track(
     new THREE.MeshPhysicalMaterial({
-      color: 0xb8d4e8,
+      color: 0xc4ddf0,
       metalness: 0.0,
-      roughness: 0.02,
+      roughness: 0.025,
+      normalMap: textures.glassNormalMap,
+      normalScale: new THREE.Vector2(0.06, 0.06),
       transmission: isSoftwareGl ? 0 : 1.0,
       transparent: isSoftwareGl,
-      opacity: isSoftwareGl ? 0.3 : 1.0,
+      opacity: isSoftwareGl ? 0.28 : 1.0,
       depthWrite: !isSoftwareGl,
-      thickness: 3.0,
+      thickness: 2.8,
       ior: 1.52,
-      envMapIntensity: envIntensity * 1.8,
-      attenuationColor: new THREE.Color(0xa0d0f0),
-      attenuationDistance: 8.0,
-      clearcoat: 0.5,
-      clearcoatRoughness: 0.05,
+      envMapIntensity: envIntensity * 1.85,
+      attenuationColor: new THREE.Color(0xa6d4f2),
+      attenuationDistance: 10.0,
+      clearcoat: 0.6,
+      clearcoatRoughness: 0.04,
       side: THREE.DoubleSide,
     })
   );
 
-  // B. Anodized Aluminum Mullions: High-metalness architectural trim
+  // B. Satin Anodized Aluminum Mullions (Anisotropic Brushed Physical Metal)
   const aluminum = track(
-    new THREE.MeshStandardMaterial({
-      color: 0xb0b8c0,
-      metalness: 0.9,
-      roughness: 0.2,
-      envMapIntensity: envIntensity * 1.2,
+    new THREE.MeshPhysicalMaterial({
+      color: 0xc4ccd4,
+      metalness: 0.94,
+      roughness: 0.24,
+      roughnessMap: textures.brushedMetalRoughnessMap,
+      normalMap: textures.brushedMetalNormalMap,
+      normalScale: new THREE.Vector2(0.26, 0.26),
+      anisotropy: 0.78,
+      anisotropyRotation: Math.PI / 2,
+      clearcoat: 0.2,
+      clearcoatRoughness: 0.22,
+      envMapIntensity: envIntensity * 1.35,
     })
   );
 
-  // B2. Signature ZHA Brushed Titanium Exoskeleton Ribs with Iridescence & Clearcoat
+  // B2. Sculpted Champagne-Titanium Exoskeleton Ribs (Anisotropic Brushed + Subtle Iridescence)
   const exoskeleton = track(
     new THREE.MeshPhysicalMaterial({
-      color: 0x8a9aaa,
-      metalness: 0.95,
-      roughness: 0.25,
-      envMapIntensity: envIntensity * 1.4,
-      iridescence: 0.4,
-      iridescenceIOR: 1.8,
-      iridescenceThicknessRange: [100, 400],
-      clearcoat: 0.4,
-      clearcoatRoughness: 0.15,
+      color: 0xb4aea5,
+      metalness: 0.93,
+      roughness: 0.23,
+      roughnessMap: textures.brushedMetalRoughnessMap,
+      normalMap: textures.brushedMetalNormalMap,
+      normalScale: new THREE.Vector2(0.32, 0.32),
+      anisotropy: 0.82,
+      anisotropyRotation: Math.PI / 2,
+      envMapIntensity: envIntensity * 1.6,
+      iridescence: 0.36,
+      iridescenceIOR: 1.75,
+      iridescenceThicknessRange: [120, 380],
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.14,
     })
   );
 
-  // B3. Polished Champagne-Brass Accent Fins, Spandrel Ribbons & Kibosh Spire
+  // B3. Satin-Polished Champagne Bronze Trim Ribbons, Handrails & Dorsal Kibosh Spire
   const champagneTrim = track(
     new THREE.MeshPhysicalMaterial({
-      color: 0xd4a855,
-      metalness: 1.0,
-      roughness: 0.12,
+      color: 0xd8ac64,
+      metalness: 0.98,
+      roughness: 0.16,
+      roughnessMap: textures.brushedMetalRoughnessMap,
+      normalMap: textures.brushedMetalNormalMap,
+      normalScale: new THREE.Vector2(0.22, 0.22),
+      anisotropy: 0.85,
       envMapIntensity: envIntensity * 2.0,
-      clearcoat: 0.8,
-      clearcoatRoughness: 0.05,
+      clearcoat: 0.75,
+      clearcoatRoughness: 0.06,
     })
   );
 
-  // B4. Coquina Shell-Limestone (Mastaba plinth, colonial colonnade & amphitheater stone)
+  // B4. Porous Coquina Shell-Limestone (High-Subdivision Vertex Displacement + Sobel Normal + Bump)
   const coquina = track(
     new THREE.MeshStandardMaterial({
-      color: 0xf7f1e8,
+      color: 0xf4ece0,
       map: textures.coquinaAlbedoMap,
-      roughnessMap: textures.concreteRoughnessMap,
-      metalness: 0.0,
-      roughness: 0.85,
-      envMapIntensity: envIntensity * 0.3,
+      normalMap: textures.coquinaNormalMap,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      bumpMap: textures.coquinaHeightMap,
+      bumpScale: 0.22,
+      displacementMap: textures.coquinaHeightMap,
+      displacementScale: 0.24,
+      displacementBias: -0.12,
+      roughnessMap: textures.coquinaRoughnessMap,
+      metalness: 0.02,
+      roughness: 1.0,
+      envMapIntensity: envIntensity * 0.35,
     })
   );
 
@@ -160,20 +189,23 @@ export function createMaterialLibrary(
   const mirrorPool = track(
     new THREE.MeshPhysicalMaterial({
       color: 0x0d222b,
-      roughness: 0.03,
-      metalness: 0.85,
+      roughness: 0.025,
+      metalness: 0.88,
       clearcoat: 1.0,
       clearcoatRoughness: 0.02,
-      envMapIntensity: envIntensity * 1.35,
+      envMapIntensity: envIntensity * 1.45,
     })
   );
 
-  // B7. Mirror-Brushed Stainless Steel Structural Hardware, Truss & Spider Fittings
+  // B7. Mirror-Brushed Stainless Steel Structural Space-Frame, Spider Clamps & Hardware
   const stainlessHardware = track(
     new THREE.MeshPhysicalMaterial({
-      color: 0xd0d4d8,
+      color: 0xd4d8de,
       metalness: 1.0,
-      roughness: 0.08,
+      roughness: 0.1,
+      anisotropy: 0.65,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.08,
       envMapIntensity: envIntensity * 2.2,
     })
   );
@@ -196,7 +228,7 @@ export function createMaterialLibrary(
     opacity: 0.6,
   });
 
-  // C. Concrete Podium & Helipad Pedestal
+  // C. Architectural Concrete Podium & Helipad Pedestal
   const concrete = track(
     new THREE.MeshStandardMaterial({
       color: 0xb0aba5,
@@ -205,8 +237,8 @@ export function createMaterialLibrary(
       bumpMap: textures.concreteRoughnessMap,
       bumpScale: 0.14,
       metalness: 0.0,
-      roughness: 0.9,
-      envMapIntensity: envIntensity * 0.2,
+      roughness: 0.88,
+      envMapIntensity: envIntensity * 0.24,
     })
   );
 
@@ -226,9 +258,9 @@ export function createMaterialLibrary(
     new THREE.MeshStandardMaterial({
       color: 0xd1cec9,
       map: textures.plazaPaverMap,
-      roughness: 0.66,
-      metalness: 0.04,
-      envMapIntensity: envIntensity * 0.3,
+      roughness: 0.64,
+      metalness: 0.05,
+      envMapIntensity: envIntensity * 0.32,
     })
   );
 
@@ -237,8 +269,8 @@ export function createMaterialLibrary(
     new THREE.MeshStandardMaterial({
       color: 0xc8c0b8,
       metalness: 0.05,
-      roughness: 0.6,
-      envMapIntensity: envIntensity * 0.4,
+      roughness: 0.58,
+      envMapIntensity: envIntensity * 0.42,
     })
   );
 
@@ -246,19 +278,19 @@ export function createMaterialLibrary(
     new THREE.MeshStandardMaterial({
       color: 0x2a3040,
       metalness: 0.85,
-      roughness: 0.4,
-      envMapIntensity: envIntensity * 0.6,
+      roughness: 0.38,
+      envMapIntensity: envIntensity * 0.65,
     })
   );
 
-  // F. 3000K Warm Interior Lobby Lighting Coffer Rings
+  // F. Warm 3000K Interior Lobby Coffer & Area Diffusers
   const lobbyGlow = track(
     new THREE.MeshStandardMaterial({
-      color: 0x1a1008,
-      emissive: 0xffb45c,
-      emissiveIntensity: 1.4,
+      color: 0x2a1a0c,
+      emissive: 0xffba6b,
+      emissiveIntensity: 2.8,
       metalness: 0.0,
-      roughness: 0.5,
+      roughness: 0.35,
     })
   );
 
@@ -268,9 +300,9 @@ export function createMaterialLibrary(
       color: 0xcbd2dc,
       map: textures.contextFacadeAlbedoMap,
       roughnessMap: textures.contextFacadeRoughnessMap,
-      roughness: 0.68,
-      metalness: 0.22,
-      envMapIntensity: envIntensity * 0.75,
+      roughness: 0.66,
+      metalness: 0.24,
+      envMapIntensity: envIntensity * 0.78,
     })
   );
 
@@ -283,13 +315,13 @@ export function createMaterialLibrary(
     })
   );
 
-  // H. Roof Helipad
+  // H. Roof Helipad (FAA/ICAO 2048px Markings + Anti-Skid Normal)
   const helipadSide = track(
     new THREE.MeshStandardMaterial({
-      color: 0x3a3a3a,
-      metalness: 0.6,
-      roughness: 0.4,
-      envMapIntensity: envIntensity * 0.5,
+      color: 0x3a3e45,
+      metalness: 0.72,
+      roughness: 0.35,
+      envMapIntensity: envIntensity * 0.7,
     })
   );
 
@@ -297,18 +329,21 @@ export function createMaterialLibrary(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: textures.helipadDeckMap,
-      metalness: 0.1,
-      roughness: 0.8,
-      envMapIntensity: envIntensity * 0.3,
+      normalMap: textures.helipadNormalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      metalness: 0.14,
+      roughness: 0.76,
+      envMapIntensity: envIntensity * 0.38,
     })
   );
 
   const beaconRed = track(
     new THREE.MeshStandardMaterial({
-      color: 0x330000,
-      emissive: 0xff2200,
-      emissiveIntensity: 2.0,
-      roughness: 0.2,
+      color: 0x450502,
+      emissive: 0xff2810,
+      emissiveIntensity: 3.4,
+      roughness: 0.15,
+      metalness: 0.1,
     })
   );
 

@@ -24,6 +24,19 @@ export interface SceneConfig {
   autoRotate: boolean;
   blueprintMode: boolean;
   stereoscopyMode: boolean;
+  pathTraceAccumulation: boolean;
+  aiDenoiser: boolean;
+  targetSamples: number;
+  dofEnabled: boolean;
+  dofAperture: number;
+  dofFocusOffset: number;
+}
+
+export interface RenderStatus {
+  mode: 'interactive' | 'accumulating' | 'converged' | 'rendering4k' | 'denoising';
+  currentSample: number;
+  targetSamples: number;
+  resolution: string;
 }
 
 export interface CameraPresetSpec {
@@ -77,7 +90,7 @@ export const PROJECTION_MODES: Record<ProjectionMode, ProjectionSpec> = {
   perspective: {
     id: 'perspective',
     label: 'Perspective',
-    description: '35mm Perspective Projection · Natural vanishing convergence',
+    description: '24mm–50mm Perspective Projection · Natural vanishing convergence',
   },
   isometric: {
     id: 'isometric',
@@ -107,21 +120,21 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraPresetSpec> = {
     label: '24mm Low-Angle',
     focalLengthMm: 24,
     fovDeg: 53.1,
-    description: 'VRayPhysicalCamera · 300 ft SE corner · upward pitch',
+    description: '24mm low-angle upward hero view along sweeping exoskeleton twist',
   },
   aerialCrown: {
     id: 'aerialCrown',
     label: 'Crown & Helipad',
     focalLengthMm: 35,
     fovDeg: 38.0,
-    description: 'Elevated ¾ view · Setbacks at Fl 70 & 90 · Helipad',
+    description: 'Elevated ¾ view · Setback glass railings · Oculus & helipad',
   },
   lobbyPlaza: {
     id: 'lobbyPlaza',
-    label: 'Lobby & Precinct',
+    label: 'Lobby & Canopy',
     focalLengthMm: 28,
     fovDeg: 46.4,
-    description: 'Street level · Mastaba podium · Theater & L-annex precinct',
+    description: 'Street level · Displaced coquina mastaba · Space-frame canopy & 3000K lobby',
   },
   urbanContext: {
     id: 'urbanContext',
@@ -135,21 +148,21 @@ export const CAMERA_PRESETS: Record<CameraPresetId, CameraPresetSpec> = {
 export const LIGHTING_PRESETS: Record<LightingPresetId, LightingPresetSpec> = {
   goldenHour: {
     id: 'goldenHour',
-    label: 'Golden Hour 4500K',
-    sunAzimuth: 240,
-    sunAltitude: 45,
-    kelvin: 4500,
-    sunColor: '#ffd6aa',
-    sunIntensity: 3.1,
-    skyTopColor: '#254b7c',
-    skyHorizonColor: '#e2b88c',
-    fogColor: '#c9a98b',
-    fogDensity: 0.00055,
-    hemiSkyColor: '#7ca7d9',
-    hemiGroundColor: '#5c4d42',
-    hemiIntensity: 0.72,
-    lobbyGlowIntensity: 2.3,
-    exposure: 1.08,
+    label: 'Golden Hour 4200K',
+    sunAzimuth: 238,
+    sunAltitude: 22,
+    kelvin: 4200,
+    sunColor: '#ffcf96',
+    sunIntensity: 3.6,
+    skyTopColor: '#1b3d73',
+    skyHorizonColor: '#e8ad76',
+    fogColor: '#cf9f7c',
+    fogDensity: 0.00046,
+    hemiSkyColor: '#7ba6dc',
+    hemiGroundColor: '#665041',
+    hemiIntensity: 0.78,
+    lobbyGlowIntensity: 2.8,
+    exposure: 1.06,
   },
   midday: {
     id: 'midday',
@@ -158,34 +171,34 @@ export const LIGHTING_PRESETS: Record<LightingPresetId, LightingPresetSpec> = {
     sunAltitude: 65,
     kelvin: 5600,
     sunColor: '#fff6eb',
-    sunIntensity: 3.4,
-    skyTopColor: '#1f5ea8',
-    skyHorizonColor: '#bcd7ef',
+    sunIntensity: 3.5,
+    skyTopColor: '#1d5ca8',
+    skyHorizonColor: '#bdd8f2',
     fogColor: '#b7cde0',
-    fogDensity: 0.00045,
+    fogDensity: 0.0004,
     hemiSkyColor: '#a6ccf0',
     hemiGroundColor: '#66635e',
-    hemiIntensity: 0.85,
-    lobbyGlowIntensity: 1.2,
+    hemiIntensity: 0.88,
+    lobbyGlowIntensity: 1.35,
     exposure: 1.0,
   },
   blueHour: {
     id: 'blueHour',
     label: 'Dusk 3000K Lobby',
     sunAzimuth: 258,
-    sunAltitude: 7,
+    sunAltitude: 6,
     kelvin: 3200,
-    sunColor: '#ff9654',
-    sunIntensity: 1.45,
-    skyTopColor: '#0e1b33',
-    skyHorizonColor: '#5b4356',
+    sunColor: '#ff8e4a',
+    sunIntensity: 1.65,
+    skyTopColor: '#0c1830',
+    skyHorizonColor: '#614258',
     fogColor: '#3a3446',
-    fogDensity: 0.00075,
-    hemiSkyColor: '#375380',
-    hemiGroundColor: '#2b2528',
-    hemiIntensity: 0.45,
-    lobbyGlowIntensity: 4.5,
-    exposure: 1.15,
+    fogDensity: 0.00068,
+    hemiSkyColor: '#3a5788',
+    hemiGroundColor: '#2d2528',
+    hemiIntensity: 0.5,
+    lobbyGlowIntensity: 4.8,
+    exposure: 1.14,
   },
 };
 

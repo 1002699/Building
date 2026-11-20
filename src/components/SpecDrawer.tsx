@@ -33,37 +33,37 @@ export const SpecDrawer: React.FC<SpecDrawerProps> = ({ open, config, onClose })
       tier: 'Podium Lobby & Mastaba (Fl 1–2)',
       footprint: '150 × 106 ft',
       elevation: `0.0 – ${metrics.tierElevations.podiumLobbyTop.toFixed(1)} ft`,
-      notes: 'Battered coquina mastaba, flared GFRC arches, canopy truss, yogurt atrium figure, mural painting',
+      notes: 'High-subdivision displaced coquina mastaba & piers, 3D triangulated space-frame canopy, 3000K RectAreaLight coffers & mural',
     },
     {
       tier: 'Podium Upper (Fl 3–4)',
       footprint: '138 × 94 ft',
       elevation: `${metrics.tierElevations.podiumLobbyTop.toFixed(1)} – ${metrics.tierElevations.podiumUpperTop.toFixed(1)} ft`,
-      notes: 'Tapered superellipse plates, curved sky-terrace collar & string-course balustrade',
+      notes: 'Tapered superellipse plates, laminated glass terrace balustrade with stainless spider stanchions & champagne-bronze handrail',
     },
     {
       tier: 'Main Tower Tier 1 (Fl 5–70)',
       footprint: '122 × 82 ft',
       elevation: `${metrics.tierElevations.podiumUpperTop.toFixed(1)} – ${metrics.tierElevations.tier1Top.toFixed(1)} ft`,
-      notes: '66 stories, differential strain-weighted diagrid lattice, champagne courses, IOR 1.52 glazing',
+      notes: '66 stories, brushed champagne-titanium exoskeleton ribs, satin anodized aluminum mullions, panel-varied IOR 1.52 refractive glass',
     },
     {
       tier: 'Setback Tier 2 (Fl 71–90)',
       footprint: '100 × 66 ft',
       elevation: `${metrics.tierElevations.tier1Top.toFixed(1)} – ${metrics.tierElevations.tier2Top.toFixed(1)} ft`,
-      notes: '20 stories, Floor 70 floating cantilevered terrace, logarithmic helical mullions',
+      notes: '20 stories, Floor 70 cantilevered sky-terrace glass railing, brushed champagne-bronze string-course ribbons',
     },
     {
       tier: 'Setback Tier 3 (Fl 91–100)',
       footprint: '80 × 52 ft',
       elevation: `${metrics.tierElevations.tier2Top.toFixed(1)} – ${metrics.tierElevations.tier3Top.toFixed(1)} ft`,
-      notes: '10 stories, Floor 90 setback collar, 30° cumulative aerodynamic torsion',
+      notes: '10 stories, Floor 90 laminated glass terrace collar, 30° cumulative aerodynamic torsion',
     },
     {
       tier: 'Crown, Kibosh & Helipad',
       footprint: '46 × 31 ft / Ø43 ft',
       elevation: `${metrics.tierElevations.tier3Top.toFixed(1)} – ${(metrics.helipadTopZ + 24.8).toFixed(1)} ft`,
-      notes: 'Open cantilevered oculus halo, 4 wing-arches with flush crockets, radial truss, dorsal kibosh spire & helipad',
+      notes: 'Open cantilevered oculus halo, 4 wing-arches, NW dorsal kibosh spire, 2048px ICAO helipad deck, safety-net outriggers & Fresnel beacons',
     },
   ];
 

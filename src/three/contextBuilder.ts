@@ -147,8 +147,8 @@ export function buildUrbanContext(materials: MaterialLibrary): ContextAssembly {
   annexGroup.add(annexGlassWall);
 
   // Colonial-Parametric Fluted Colonnade + Adam Oval Patera Medallions along Annex Arcade
-  const colonnadeColGeo = trackGeo(new THREE.CylinderGeometry(0.85, 1.05, 15.5, 14));
-  const adamPateraGeo = trackGeo(new THREE.CylinderGeometry(1.15, 1.15, 0.35, 18));
+  const colonnadeColGeo = trackGeo(new THREE.CylinderGeometry(0.85, 1.05, 15.5, 32, 20));
+  const adamPateraGeo = trackGeo(new THREE.CylinderGeometry(1.15, 1.15, 0.35, 24));
   adamPateraGeo.rotateZ(Math.PI / 2);
 
   const colonnadeCoords: Array<[number, number]> = [
@@ -176,21 +176,21 @@ export function buildUrbanContext(materials: MaterialLibrary): ContextAssembly {
   theaterGroup.position.set(-108, 0.4, 32);
 
   // Concentric Mirror Water Fountain Basin
-  const basinRimGeo = trackGeo(new THREE.TorusGeometry(15.5, 1.2, 12, 48));
+  const basinRimGeo = trackGeo(new THREE.TorusGeometry(15.5, 1.2, 24, 96));
   basinRimGeo.rotateX(Math.PI / 2);
   const basinRim = new THREE.Mesh(basinRimGeo, materials.coquina);
   basinRim.position.y = 0.8;
   basinRim.receiveShadow = true;
   theaterGroup.add(basinRim);
 
-  const waterGeo = trackGeo(new THREE.CircleGeometry(15.0, 48));
+  const waterGeo = trackGeo(new THREE.CircleGeometry(15.0, 64));
   waterGeo.rotateX(-Math.PI / 2);
   const mirrorWater = new THREE.Mesh(waterGeo, materials.mirrorPool);
   mirrorWater.position.y = 0.95;
   theaterGroup.add(mirrorWater);
 
   // Sculptural Fountain Jet Crest in Yogurt-Alabaster
-  const fountainSculptGeo = trackGeo(new THREE.TorusKnotGeometry(3.2, 0.55, 64, 12, 2, 3));
+  const fountainSculptGeo = trackGeo(new THREE.TorusKnotGeometry(3.2, 0.55, 96, 18, 2, 3));
   const fountainSculpt = new THREE.Mesh(fountainSculptGeo, materials.yogurtShell);
   fountainSculpt.position.y = 4.2;
   fountainSculpt.castShadow = true;
@@ -200,7 +200,7 @@ export function buildUrbanContext(materials: MaterialLibrary): ContextAssembly {
   for (let tier = 0; tier < 4; tier++) {
     const rInner = 19 + tier * 3.6;
     const arcGeo = trackGeo(
-      new THREE.CylinderGeometry(rInner + 2.8, rInner + 3.2, 1.1 + tier * 0.95, 32, 1, false, Math.PI * 0.55, Math.PI * 0.9)
+      new THREE.CylinderGeometry(rInner + 2.8, rInner + 3.2, 1.1 + tier * 0.95, 64, 10, false, Math.PI * 0.55, Math.PI * 0.9)
     );
     const arcMesh = new THREE.Mesh(arcGeo, materials.coquina);
     arcMesh.position.y = (1.1 + tier * 0.95) / 2;
